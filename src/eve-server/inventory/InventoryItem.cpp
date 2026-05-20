@@ -1240,7 +1240,14 @@ bool InventoryItem::Populate(Rsp_CommonGetInfo_Entry& result )
     //} else if (m_type.id() == 51) { // for vouchers
     //    result.description = m_data.name;
 
-    if (pAttributeMap->GetAttribute(AttrOnline).get_bool()) {
+    // Only send effectOnline for module-category items. Ships and characters must not receive
+    // effectOnline in activeEffects: ships have AttrOnline=1 from InitAttribs() but are not
+    // modules, and sending effectOnline for ships causes the client dogma engine to apply the
+    // online-effect expressions (cpuLoad += ship.cpu) on the ship itself, which overloads the
+    // CPU budget and prevents all fitted modules from going online. This corrupts the fitting
+    // window state (wrong slot visibility, all modules offline) for every ship on login.
+    if ((m_type.categoryID() == EVEDB::invCategories::Module)
+    and (pAttributeMap->GetAttribute(AttrOnline).get_bool())) {
         EntityEffectState es;
             es.env_itemID = m_itemID;
             es.env_charID = m_data.ownerID;
@@ -1251,11 +1258,7 @@ bool InventoryItem::Populate(Rsp_CommonGetInfo_Entry& result )
             es.env_effectID = 16;
             /** @todo fix this once we start tracking effects */
             // on login, this is current time
-            if (IsCharacterID(m_itemID)) {
-                es.startTime = GetFileTimeNow() - EvE::Time::Minute; // m_timestamp
-            } else {
-                es.startTime = GetFileTimeNow() - EvE::Time::Minute; // GetAttribute(AttrStartTime).get_int();
-            }
+            es.startTime = GetFileTimeNow() - EvE::Time::Minute;
             es.duration = -1;
             es.repeat = 0;
             es.randomSeed = PyStatic.NewNone();

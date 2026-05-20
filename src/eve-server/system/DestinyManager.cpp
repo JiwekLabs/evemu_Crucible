@@ -172,6 +172,24 @@ void DestinyManager::ProcessState() {
             m_maxSpeed, m_maxShipSpeed, distFromBubble);
     }
 
+    // Position logging for player ships — throttled to ~1/sec.
+    if (mySE->HasPilot()) {
+        static uint32 dtLastLogTime = 0;
+        static uint32 dtTickCount = 0;
+        ++dtTickCount;
+        uint32 dtNow = GetTickCount();
+        if ((dtNow - dtLastLogTime) >= 1000) {
+            double speed = m_velocity.length();
+            sLog.Warning("DestinyTrack", "%s(%u): mode=%u pos=(%.0f,%.0f,%.0f) spd=%.1f ticks=%u",
+                mySE->GetName(), mySE->GetID(),
+                (uint32)m_ballMode,
+                m_position.x, m_position.y, m_position.z,
+                speed, dtTickCount);
+            dtTickCount = 0;
+            dtLastLogTime = dtNow;
+        }
+    }
+
     switch(m_ballMode) {
         case Ball::Mode::STOP: {
             // See A371 Bug18 — Post-warp position correction.
@@ -2683,18 +2701,22 @@ void DestinyManager::Undock(GPoint dir) {
 void DestinyManager::SetUndockSpeed() {
     //start ship movement @ max velocity for undocking.
     // this simulates being forcefully "ejected" from station (and is currently ~500m off)
+    // See A371/A380 — Must set m_shipAccelTime=0 so MoveObject's "constant speed" top branch
+    // fires immediately. With 0.5f, any tick where timeStamp < 0.5 enters the else branch,
+    // which overwrites m_timeFraction and hits the error path (m_accel/m_decel both false).
     m_stop = false;
+    m_accel = false;
+    m_decel = false;
     m_orbiting = 0;
     m_stateStamp = sEntityList.GetStamp();
     m_changeDelay = true;   // skip a single tic before making change
-    m_shipAccelTime = 0.5f;
+    m_shipAccelTime = 0.0f;
     m_prevSpeedFraction = 0.0f;
-    m_userSpeedFraction = 1.1f;
+    m_userSpeedFraction = 1.0f;
     m_maxSpeed = m_maxShipSpeed;
     m_velocity = m_shipHeading * m_maxSpeed;
-    // may need to tweak these for larger ships...
-    m_activeSpeedFraction = 1.1f;
-    m_timeFraction = 1.1f;
+    m_activeSpeedFraction = 1.0f;
+    m_timeFraction = 1.0f;
 
     if (m_ballMode == Destiny::Ball::Mode::MISSILE)
         return;

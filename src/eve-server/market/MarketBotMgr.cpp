@@ -106,28 +106,16 @@ int MarketBotMgr::Initialize() {
 
 // Called on minute tick from EntityList
 void MarketBotMgr::Process(bool overrideTimer) {
+    if (!m_initalized)
+        return;
+
     TimePoint now = Clock::now();
 
-    sLog.Green("     MarketBotMgr", "MarketBot Process() invoked on tick.");
-    codelog(MARKET__TRACE, "MarketBot Process() invoked on tick.");
-
-    sLog.Green("     MarketBotMgr", "Entered MarketBotMgr::Process()\n");
-    codelog(MARKET__TRACE, ">> Entered MarketBotMgr::Process()");
-
-    if (!m_initalized) {
-        sLog.Error("     MarketBotMgr", "MarketBotMgr not initialized � skipping run\n");
-        codelog(MARKET__ERROR, "Process() called but MarketBotMgr is not initialized.");
+    if (!overrideTimer && now + std::chrono::seconds(5) < m_nextRunTime)
         return;
-    }
 
-    if (!overrideTimer && now + std::chrono::seconds(5) < m_nextRunTime) { // ---marketbot update; 5 second jitter
-        auto timeLeft = std::chrono::duration_cast<std::chrono::milliseconds>(m_nextRunTime - now).count();
-        if (timeLeft > 0) {
-            sLog.Green("     Trader Joe", "Update timer not ready yet. Next run in %lld seconds.", timeLeft / 1000);
-            codelog(MARKET__TRACE, "Trader Joe waiting � next run in %lld seconds.", timeLeft);
-            return;
-        }
-    }
+    sLog.Green("     MarketBotMgr", "MarketBot Process() running cycle.");
+    codelog(MARKET__TRACE, "MarketBot Process() running cycle.");
     
     sLog.Green("     Market Bot Mgr", "Processing old orders...\n");
     codelog(MARKET__TRACE, "Processing old orders...");
@@ -376,9 +364,20 @@ std::vector<uint32> MarketBotMgr::GetEligibleSystems() {
     }
 
     // See A329 §3.5 — configurable system coverage per cycle
+    // B-06 fix: pull extra candidates and filter to those with stations
+    std::vector<uint32> candidates;
+    sDataMgr.GetRandomSystemIDs(sMBotConf.main.SystemsPerCycle * 10, candidates);
     std::vector<uint32> systemIDs;
-    sDataMgr.GetRandomSystemIDs(sMBotConf.main.SystemsPerCycle, systemIDs);
-    codelog(MARKET__TRACE, "GetEligibleSystems(): Pulled %zu systems from StaticDataMgr (configured: %u)", systemIDs.size(), sMBotConf.main.SystemsPerCycle);
+    std::vector<uint32> stationList;
+    for (uint32 sysID : candidates) {
+        stationList.clear();
+        if (sDataMgr.GetStationListForSystem(sysID, stationList)) {
+            systemIDs.push_back(sysID);
+            if (systemIDs.size() >= sMBotConf.main.SystemsPerCycle)
+                break;
+        }
+    }
+    codelog(MARKET__TRACE, "GetEligibleSystems(): Found %zu systems with stations (configured: %u)", systemIDs.size(), sMBotConf.main.SystemsPerCycle);
     return systemIDs;
 }
 

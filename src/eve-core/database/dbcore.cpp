@@ -342,7 +342,7 @@ bool DBcore::DoQuery_locked(DBerror &err, const char *query, int querylen, bool 
         }
 
         if ((pStatus == Connected) and retry)
-            return DoQuery_locked(err, query, querylen, retry);
+            return DoQuery_locked(err, query, querylen, false);
 
         err.SetError(num, mysql_error(mysql));
         codelog(DATABASE__ERROR, "DBCore Query - #%u in '%s': %s", err.GetErrNo(), query, err.c_str());

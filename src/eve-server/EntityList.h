@@ -85,6 +85,8 @@ public:
     void AddPlayer(Client* pClient);
     //  this must only be called for a logged-in character.
     void RemovePlayer(Client* pClient);
+    // A-05 fix: remove ghost entry from m_players map by charID (no Client pointer needed)
+    void RemoveGhostPlayer(uint32 charID);
     void AddNPC()                                       { ++m_npcs; }
     void RemoveNPC()                                    { --m_npcs; }
     // See A321 §4.2 — AI ship entity tracking (charID → AIShipSE*)
@@ -191,6 +193,7 @@ private:
     Timer m_minuteTimer;
     Timer m_targTimer;
     Timer m_aiCmdTimer;    // See A321 §4.6 — AI command queue poll timer
+    bool m_aiCmdTableMissing; // Suppresses repeated warnings if table doesn't exist yet
 
     // connected clients (incomplete client class data)
     //  use this to delete Client*

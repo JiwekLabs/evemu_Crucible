@@ -2229,6 +2229,8 @@ bool StaticDataMgr::GetStationListForSystem(uint32 systemID, std::vector<uint32>
 void StaticDataMgr::GetRandomSystemIDs(size_t count, std::vector<uint32>& outSystems) const {
     outSystems.clear();
     for (const auto& [systemID, data] : m_systemData) {
+        if (systemID >= 31000000)
+            continue;  // B-06 fix: skip wormhole systems
         outSystems.push_back(systemID);
     }
     std::random_device rd;
